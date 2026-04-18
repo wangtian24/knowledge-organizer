@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Convenience wrapper: search the library.
+set -euo pipefail
+exec "${KNOWLEDGE_BIN:-$HOME/workspace/knowledge-organizer/.venv/bin/knowledge}" find "$@"

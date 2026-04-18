@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>knowledge-organizer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="/static/style.css" />
+  <script src="https://unpkg.com/htmx.org@2.0.2" defer></script>
+</head>
+<body>
+  <header class="top">
+    <h1>knowledge</h1>
+    <span class="meta">{{ count }} papers · {{ topics|length }} topics</span>
+  </header>
+
+  <section class="searchbar">
+    <form hx-get="/api/search" hx-target="#results" hx-trigger="keyup changed delay:250ms from:#q, change from:#topic, change from:#mode, submit"
+          hx-swap="innerHTML">
+      <input type="search" id="q" name="q" placeholder="search title, abstract, summary, notes…" autofocus />
+      <select id="topic" name="topic">
+        <option value="">all topics</option>
+        {% for t in all_topics %}
+          <option value="{{ t }}">{{ t }}</option>
+        {% endfor %}
+      </select>
+      <select id="mode" name="mode">
+        <option value="hybrid">hybrid</option>
+        <option value="keyword">keyword</option>
+        <option value="vector">vector</option>
+      </select>
+    </form>
+  </section>
+
+  <main id="results" hx-get="/api/search?q=" hx-trigger="load" hx-swap="innerHTML"></main>
+</body>
+</html>

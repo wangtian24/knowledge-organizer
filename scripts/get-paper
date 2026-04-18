@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Convenience wrapper: download an arxiv paper / PDF URL and index it.
+set -euo pipefail
+exec "${KNOWLEDGE_BIN:-$HOME/workspace/knowledge-organizer/.venv/bin/knowledge}" get "$@"

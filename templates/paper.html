@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>{{ paper.title }}</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <script src="https://unpkg.com/htmx.org@2.0.2" defer></script>
+</head>
+<body>
+  <header class="top">
+    <a href="/" class="back">← back</a>
+    <h1>{{ paper.title }}</h1>
+  </header>
+
+  <section class="paper">
+    <p class="meta">
+      <span class="topic">{{ paper.topic }}</span>
+      <span class="id">{{ paper.paper_id }}</span>
+      {% if paper.arxiv_id %}<a href="https://arxiv.org/abs/{{ paper.arxiv_id }}" target="_blank">arxiv</a>{% endif %}
+      <a href="/pdf/{{ paper.paper_id }}" target="_blank">open pdf</a>
+    </p>
+    <p class="authors">{{ paper.authors|join(", ") }}</p>
+
+    {% if paper.summary %}
+      <h3>Summary</h3>
+      <p>{{ paper.summary }}</p>
+    {% endif %}
+
+    {% if paper.abstract %}
+      <h3>Abstract</h3>
+      <p class="dim">{{ paper.abstract }}</p>
+    {% endif %}
+
+    <h3>Notes</h3>
+    <form hx-post="/api/paper/{{ paper.paper_id }}/notes" hx-swap="none">
+      <textarea name="body" rows="14" placeholder="markdown notes…">{{ paper.notes }}</textarea>
+      <button type="submit">save</button>
+    </form>
+  </section>
+</body>
+</html>

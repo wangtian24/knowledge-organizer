@@ -1,0 +1,28 @@
+{% if not hits %}
+  <p class="empty">No results{% if q %} for “{{ q }}”{% endif %}.</p>
+{% else %}
+<ul class="results">
+  {% for h in hits %}
+    <li class="card">
+      <div class="row1">
+        <a class="title" href="/paper/{{ h.paper_id }}">{{ h.title }}</a>
+        <span class="topic">{{ h.topic }}</span>
+      </div>
+      <div class="row2">
+        <span class="authors">{{ h.authors|join(", ") }}</span>
+        <span class="id">{{ h.paper_id }}</span>
+        <span class="why">{{ h.reason }}</span>
+      </div>
+      {% if h.summary %}
+        <p class="summary">{{ h.summary }}</p>
+      {% elif h.abstract %}
+        <p class="summary dim">{{ h.abstract[:400] }}…</p>
+      {% endif %}
+      <div class="actions">
+        <a href="/pdf/{{ h.paper_id }}" target="_blank">open pdf</a>
+        <a href="/paper/{{ h.paper_id }}">details · notes</a>
+      </div>
+    </li>
+  {% endfor %}
+</ul>
+{% endif %}

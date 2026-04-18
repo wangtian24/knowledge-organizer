@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Manage the local web server (launchd agent).
+set -euo pipefail
+
+PLIST_NAME="com.wangtian.knowledge"
+PLIST_PATH="$HOME/Library/LaunchAgents/${PLIST_NAME}.plist"
+REPO="${KNOWLEDGE_REPO:-$HOME/workspace/knowledge-organizer}"
+LOG_DIR="${KNOWLEDGE_ROOT:-$HOME/knowledge}/logs"
+PORT="${KNOWLEDGE_PORT:-8765}"
+HOST="${KNOWLEDGE_HOST:-127.0.0.1}"
+
+cmd="${1:-help}"
+
+ensure_plist() {
+  mkdir -p "$(dirname "$PLIST_PATH")" "$LOG_DIR"
+  cat > "$PLIST_PATH" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>${PLIST_NAME}</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>${REPO}/.venv/bin/knowledge</string>
+    <string>serve</string>
+    <string>--host</string><string>${HOST}</string>
+    <string>--port</string><string>${PORT}</string>
+  </array>
+  <key>WorkingDirectory</key><string>${REPO}</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin</string>
+    <key>KNOWLEDGE_ROOT</key><string>${KNOWLEDGE_ROOT:-$HOME/knowledge}</string>
+  </dict>
+  <key>KeepAlive</key><true/>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>${LOG_DIR}/daemon.log</string>
+  <key>StandardErrorPath</key><string>${LOG_DIR}/daemon.err</string>
+</dict>
+</plist>
+EOF
+}
+
+case "$cmd" in
+  start)
+    ensure_plist
+    launchctl unload -w "$PLIST_PATH" 2>/dev/null || true
+    launchctl load  -w "$PLIST_PATH"
+    echo "started → http://${HOST}:${PORT}"
+    ;;
+  stop)
+    launchctl unload -w "$PLIST_PATH" 2>/dev/null || true
+    echo "stopped"
+    ;;
+  restart)
+    "$0" stop || true
+    "$0" start
+    ;;
+  status)
+    launchctl list | grep "$PLIST_NAME" || echo "not running"
+    echo "url: http://${HOST}:${PORT}"
+    ;;
+  logs)
+    tail -n 80 -f "$LOG_DIR/daemon.log" "$LOG_DIR/daemon.err"
+    ;;
+  reindex)
+    "${REPO}/.venv/bin/knowledge" reindex
+    ;;
+  install)
+    ensure_plist
+    echo "wrote $PLIST_PATH"
+    ;;
+  uninstall)
+    launchctl unload -w "$PLIST_PATH" 2>/dev/null || true
+    rm -f "$PLIST_PATH"
+    echo "removed $PLIST_PATH"
+    ;;
+  *)
+    cat <<USAGE
+knowledge-ctl — manage the knowledge-organizer web server
+
+  knowledge-ctl start        install + load the launchd agent (server starts)
+  knowledge-ctl stop         unload the agent
+  knowledge-ctl restart      stop then start
+  knowledge-ctl status       is it running, and on what url
+  knowledge-ctl logs         tail daemon logs
+  knowledge-ctl reindex      rebuild the search index from meta/*.json
+  knowledge-ctl install      write the plist without loading it
+  knowledge-ctl uninstall    unload + delete the plist
+
+env overrides: KNOWLEDGE_REPO, KNOWLEDGE_ROOT, KNOWLEDGE_PORT, KNOWLEDGE_HOST
+USAGE
+    ;;
+esac
