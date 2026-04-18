@@ -16,10 +16,16 @@
     <p class="meta">
       <span class="topic">{{ paper.topic }}</span>
       <span class="id">{{ paper.paper_id }}</span>
+      {% if paper.published %}
+        <span class="added" title="added {{ paper.added_at|ago }}">{{ paper.published|paper_date }} · {{ paper.published|ago }}</span>
+      {% else %}
+        <span class="added" title="{{ paper.added_at }}">added {{ paper.added_at|ago }}</span>
+      {% endif %}
       {% if paper.arxiv_id %}<a href="https://arxiv.org/abs/{{ paper.arxiv_id }}" target="_blank">arxiv</a>{% endif %}
-      <a href="/pdf/{{ paper.paper_id }}" target="_blank">open pdf</a>
+      <a href="#" hx-get="/api/open/{{ paper.paper_id }}" hx-swap="none">open in preview</a>
+      <a href="/pdf/{{ paper.paper_id }}" target="_blank">view in browser</a>
     </p>
-    <p class="authors">{{ paper.authors|join(", ") }}</p>
+    <p class="authors">{{ paper.authors[:3]|join(", ") }}{% if paper.authors|length > 3 %}, …{% endif %}</p>
 
     {% if paper.summary %}
       <h3>Summary</h3>

@@ -9,8 +9,13 @@
         <span class="topic">{{ h.topic }}</span>
       </div>
       <div class="row2">
-        <span class="authors">{{ h.authors|join(", ") }}</span>
+        <span class="authors">{{ h.authors[:3]|join(", ") }}{% if h.authors|length > 3 %}, …{% endif %}</span>
         <span class="id">{{ h.paper_id }}</span>
+        {% if h.published %}
+          <span class="added" title="paper date · added {{ h.added_at|ago }}">{{ h.published|paper_date }} · {{ h.published|ago }}</span>
+        {% else %}
+          <span class="added" title="{{ h.added_at }}">added {{ h.added_at|ago }}</span>
+        {% endif %}
         <span class="why">{{ h.reason }}</span>
       </div>
       {% if h.summary %}
@@ -19,10 +24,29 @@
         <p class="summary dim">{{ h.abstract[:400] }}…</p>
       {% endif %}
       <div class="actions">
-        <a href="/pdf/{{ h.paper_id }}" target="_blank">open pdf</a>
+        <a href="#" hx-get="/api/open/{{ h.paper_id }}" hx-swap="none">open in preview</a>
+        <a href="/pdf/{{ h.paper_id }}" target="_blank">view in browser</a>
         <a href="/paper/{{ h.paper_id }}">details · notes</a>
       </div>
     </li>
   {% endfor %}
 </ul>
+
+{% if pagination and pagination.pages > 1 %}
+  <nav class="pagination">
+    {% set base = "/api/search?q=&topic=" ~ pagination.topic %}
+    {% if pagination.has_prev %}
+      <a href="#" hx-get="{{ base }}&page={{ pagination.page - 1 }}" hx-target="#results" hx-swap="innerHTML">← prev</a>
+    {% else %}
+      <span class="disabled">← prev</span>
+    {% endif %}
+    <span class="page-info">page {{ pagination.page }} of {{ pagination.pages }} · {{ pagination.total }} total</span>
+    {% if pagination.has_next %}
+      <a href="#" hx-get="{{ base }}&page={{ pagination.page + 1 }}" hx-target="#results" hx-swap="innerHTML">next →</a>
+    {% else %}
+      <span class="disabled">next →</span>
+    {% endif %}
+  </nav>
+{% endif %}
+
 {% endif %}

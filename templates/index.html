@@ -10,19 +10,24 @@
 <body>
   <header class="top">
     <h1>knowledge</h1>
-    <span class="meta">{{ count }} papers · {{ topics|length }} topics</span>
+    <span class="meta">{{ count }} papers · {{ topic_counts|length }} topics</span>
   </header>
 
+  <nav class="topic-chips" id="topic-chips">
+    <a href="#" class="chip active" data-topic="">all <span class="n">{{ count }}</span></a>
+    {% for name, n in topic_counts %}
+      <a href="#" class="chip" data-topic="{{ name }}">{{ name }} <span class="n">{{ n }}</span></a>
+    {% endfor %}
+  </nav>
+
   <section class="searchbar">
-    <form hx-get="/api/search" hx-target="#results" hx-trigger="keyup changed delay:250ms from:#q, change from:#topic, change from:#mode, submit"
+    <form id="searchform"
+          hx-get="/api/search"
+          hx-target="#results"
+          hx-trigger="keyup changed delay:250ms from:#q, change from:#mode, topicchange from:#searchform, submit"
           hx-swap="innerHTML">
       <input type="search" id="q" name="q" placeholder="search title, abstract, summary, notes…" autofocus />
-      <select id="topic" name="topic">
-        <option value="">all topics</option>
-        {% for t in all_topics %}
-          <option value="{{ t }}">{{ t }}</option>
-        {% endfor %}
-      </select>
+      <input type="hidden" id="topic" name="topic" value="" />
       <select id="mode" name="mode">
         <option value="hybrid">hybrid</option>
         <option value="keyword">keyword</option>
@@ -32,5 +37,20 @@
   </section>
 
   <main id="results" hx-get="/api/search?q=" hx-trigger="load" hx-swap="innerHTML"></main>
+
+  <script>
+    // Clicking a topic chip clears the search query and shows all papers in that
+    // topic in reverse time order (paginated).
+    document.getElementById('topic-chips').addEventListener('click', (e) => {
+      const chip = e.target.closest('.chip');
+      if (!chip) return;
+      e.preventDefault();
+      document.querySelectorAll('#topic-chips .chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      document.getElementById('topic').value = chip.dataset.topic;
+      document.getElementById('q').value = '';
+      htmx.trigger('#searchform', 'topicchange');
+    });
+  </script>
 </body>
 </html>

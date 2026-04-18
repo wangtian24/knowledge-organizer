@@ -32,7 +32,8 @@ SCHEMA = [
         pdf_path   TEXT NOT NULL,
         fulltext   TEXT NOT NULL,
         notes      TEXT NOT NULL DEFAULT '',
-        tags       TEXT NOT NULL DEFAULT '[]'   -- json array
+        tags       TEXT NOT NULL DEFAULT '[]',  -- json array
+        published  TEXT NOT NULL DEFAULT ''
     );
     """,
     "CREATE INDEX IF NOT EXISTS papers_topic_idx ON papers(topic);",
@@ -85,8 +86,16 @@ def connect(db_path: Path) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     for stmt in SCHEMA:
         conn.execute(stmt)
+    _migrate(conn)
     conn.commit()
     return conn
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Idempotent in-place migrations for pre-existing DBs."""
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(papers)")}
+    if "published" not in cols:
+        conn.execute("ALTER TABLE papers ADD COLUMN published TEXT NOT NULL DEFAULT ''")
 
 
 def _serialize_vec(vec: np.ndarray) -> bytes:
@@ -107,13 +116,13 @@ def upsert_paper(
     cur = conn.execute(
         """
         INSERT INTO papers (paper_id, title, authors, abstract, summary, topic, source,
-                            arxiv_id, added_at, pdf_path, fulltext, notes, tags)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            arxiv_id, added_at, pdf_path, fulltext, notes, tags, published)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(paper_id) DO UPDATE SET
           title=excluded.title, authors=excluded.authors, abstract=excluded.abstract,
           summary=excluded.summary, topic=excluded.topic, source=excluded.source,
           arxiv_id=excluded.arxiv_id, pdf_path=excluded.pdf_path, fulltext=excluded.fulltext,
-          notes=excluded.notes, tags=excluded.tags
+          notes=excluded.notes, tags=excluded.tags, published=excluded.published
         """,
         (
             paper.paper_id,
@@ -129,6 +138,7 @@ def upsert_paper(
             fulltext,
             notes,
             json.dumps(paper.tags),
+            paper.published,
         ),
     )
     # On UPDATE, lastrowid is not set — re-query.
@@ -199,6 +209,14 @@ def topic_vectors(conn: sqlite3.Connection) -> dict[str, list[np.ndarray]]:
 
 def paper_ids(conn: sqlite3.Connection) -> set[str]:
     return {r["paper_id"] for r in conn.execute("SELECT paper_id FROM papers")}
+
+
+def count_papers(conn: sqlite3.Connection, topic: str | None = None) -> int:
+    if topic:
+        row = conn.execute("SELECT COUNT(*) AS n FROM papers WHERE topic = ?", (topic,)).fetchone()
+    else:
+        row = conn.execute("SELECT COUNT(*) AS n FROM papers").fetchone()
+    return int(row["n"])
 
 
 def vacuum(conn: sqlite3.Connection) -> None:

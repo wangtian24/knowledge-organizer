@@ -86,7 +86,9 @@ def retro_ingest(
                     return "uncategorized"
                 if auto_topic:
                     best = suggestions[0]
-                    if best.is_new and best.score < config.topic_sim_medium:
+                    # Require a real match; otherwise bucket into uncategorized rather than
+                    # jamming it into whatever happened to score highest.
+                    if best.score < config.topic_sim_medium:
                         return "uncategorized"
                     return best.topic
                 # fall back to first existing

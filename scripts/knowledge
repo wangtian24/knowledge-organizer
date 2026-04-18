@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Direct access to the full `knowledge` CLI (all subcommands).
+set -euo pipefail
+exec "${KNOWLEDGE_BIN:-$HOME/workspace/knowledge-organizer/.venv/bin/knowledge}" "$@"

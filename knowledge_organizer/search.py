@@ -31,6 +31,7 @@ class Hit:
     pdf_path: str
     added_at: str
     arxiv_id: str | None
+    published: str = ""
     score: float = 0.0
     keyword_rank: int | None = None
     vector_rank: int | None = None
@@ -69,6 +70,7 @@ def _sanitize_fts_query(q: str) -> str:
 
 
 def _row_to_hit(row: sqlite3.Row) -> Hit:
+    keys = set(row.keys())
     return Hit(
         paper_id=row["paper_id"],
         rowid=row["rowid"],
@@ -80,6 +82,7 @@ def _row_to_hit(row: sqlite3.Row) -> Hit:
         pdf_path=row["pdf_path"],
         added_at=row["added_at"],
         arxiv_id=row["arxiv_id"],
+        published=row["published"] if "published" in keys else "",
     )
 
 
@@ -163,6 +166,7 @@ def rrf(ranked_lists: list[list[Hit]], k: int = 60) -> list[Hit]:
                     pdf_path=h.pdf_path,
                     added_at=h.added_at,
                     arxiv_id=h.arxiv_id,
+                    published=h.published,
                 )
                 merged[h.paper_id] = existing
             # merge attribution
@@ -216,10 +220,12 @@ def hybrid_search(
     return results[:limit]
 
 
-def list_all(conn: sqlite3.Connection, *, topic: str | None = None, limit: int = 100) -> list[Hit]:
-    rows = (
-        idx.papers_by_topic(conn, topic)[:limit]
-        if topic
-        else idx.all_papers(conn)[:limit]
-    )
-    return [_row_to_hit(r) for r in rows]
+def list_all(
+    conn: sqlite3.Connection,
+    *,
+    topic: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> list[Hit]:
+    rows = idx.papers_by_topic(conn, topic) if topic else idx.all_papers(conn)
+    return [_row_to_hit(r) for r in rows[offset : offset + limit]]

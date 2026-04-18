@@ -39,7 +39,7 @@ mkdir -p "$KNOWLEDGE_ROOT"/{papers,meta,notes,index,logs,models}
 
 # 4. Symlink CLI scripts to ~/scripts
 mkdir -p "$SCRIPTS_DIR"
-for name in get-paper find-paper knowledge-ctl; do
+for name in knowledge get-paper find-paper knowledge-ctl; do
   src="$REPO/scripts/$name"
   dst="$SCRIPTS_DIR/$name"
   chmod +x "$src"

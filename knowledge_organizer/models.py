@@ -22,6 +22,7 @@ class Paper:
     pdf_path: str = ""  # relative to root, e.g. "papers/llm-agents/Foo - 2604.15034.pdf"
     fulltext_chars: int = 0
     tags: list[str] = field(default_factory=list)
+    published: str = ""  # paper's own date (e.g. arxiv submission date), ISO or free-form
 
     def to_dict(self) -> dict:
         return asdict(self)

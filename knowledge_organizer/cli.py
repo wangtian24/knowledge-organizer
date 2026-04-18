@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -41,11 +42,12 @@ def get(
     """Download a paper by arxiv id / URL and index it."""
     config = load_config()
 
-    def chooser(suggestions: list[TopicSuggestion]) -> str:
+    def chooser(suggestions: list[TopicSuggestion], *, paper_ctx: dict | None = None) -> str:
         if topic:
             return topic
         if auto:
             return suggestions[0].topic if suggestions else "uncategorized"
+        _render_paper_header(paper_ctx or {})
         return _interactive_pick(suggestions, config=config)
 
     console.print(f"[dim]Fetching[/dim] {input}")
@@ -282,6 +284,35 @@ def retro(
     )
 
 
+# ─────────────────────────────── enrich ────────────────────────────
+
+@app.command()
+def enrich() -> None:
+    """Backfill missing metadata on already-ingested papers (published date, etc.)."""
+    from .enrich import enrich_all
+
+    config = load_config()
+    enrich_all(config, console=console)
+
+
+# ─────────────────────────────── reclassify ─────────────────────────
+
+@app.command()
+def reclassify(
+    only_topic: Annotated[str | None, typer.Option("--from", help="Only touch papers currently in this topic")] = None,
+    apply: Annotated[bool, typer.Option("--apply", help="Actually move files + update DB (default is dry-run)")] = False,
+) -> None:
+    """Bulk re-run topic classification, using description-seed centroids.
+
+    Use this after a bad retro ingest, or after tuning topics / thresholds.
+    By default shows what would change without touching anything.
+    """
+    from .reclassify import reclassify_all
+
+    config = load_config()
+    reclassify_all(config, dry_run=not apply, only_topic=only_topic, console=console)
+
+
 # ─────────────────────────────── reindex ────────────────────────────
 
 @app.command()
@@ -316,6 +347,34 @@ def serve(
 
 # ─────────────────────────────── helpers ────────────────────────────
 
+def _render_paper_header(ctx: dict) -> None:
+    """Show title / authors / date / abstract before the topic picker."""
+    if not ctx:
+        return
+    title = ctx.get("title", "")
+    authors = ctx.get("authors") or []
+    abstract = ctx.get("abstract", "")
+    published = ctx.get("published", "")
+    summary = ctx.get("summary", "")
+    console.print("")
+    console.rule("[bold]Paper[/bold]")
+    if title:
+        console.print(f"[bold]{title}[/bold]")
+    if authors:
+        shown = ", ".join(authors[:3]) + (", …" if len(authors) > 3 else "")
+        console.print(f"[dim]authors:[/dim] {shown}")
+    if published:
+        console.print(f"[dim]date:[/dim] {published}")
+    if summary:
+        console.print(f"\n[bold]Summary[/bold]\n{summary}\n")
+    elif abstract:
+        snippet = abstract[:600]
+        if len(abstract) > 600:
+            snippet += "…"
+        console.print(f"\n[bold]Abstract[/bold]\n{snippet}\n")
+    console.rule()
+
+
 def _interactive_pick(suggestions: list[TopicSuggestion], *, config) -> str:
     if not suggestions:
         console.print("[yellow]No topic suggestions; defaulting to 'uncategorized'.[/yellow]")
@@ -332,18 +391,22 @@ def _interactive_pick(suggestions: list[TopicSuggestion], *, config) -> str:
         table.add_row(str(i), s.topic, f"{s.score:.2f}" if not s.is_new else "—", kind, s.reason)
     console.print(table)
 
-    console.print("[dim]Enter number to pick, or 't' to type a custom topic, or press Enter for #1.[/dim]")
-    raw = Prompt.ask("Choice", default="1")
-    raw = raw.strip().lower()
-    if raw in ("t", "type", "custom"):
-        custom = Prompt.ask("New topic name").strip()
-        return custom or "uncategorized"
+    console.print(
+        "[dim]Pick a number (Enter = #1), or type a new topic name directly "
+        "(lowercase, hyphen-separated).[/dim]"
+    )
+    raw = Prompt.ask("Choice", default="1").strip()
+    if not raw:
+        return suggestions[0].topic
+    # If it parses as an int, treat as index. Otherwise it's a free-form topic name.
     try:
         choice = int(raw)
+        idx = max(1, min(choice, len(suggestions))) - 1
+        return suggestions[idx].topic
     except ValueError:
-        choice = 1
-    idx = max(1, min(choice, len(suggestions))) - 1
-    return suggestions[idx].topic
+        # User typed a topic name. Normalise: lowercase, spaces→hyphens.
+        custom = re.sub(r"[^a-z0-9\-]+", "-", raw.lower()).strip("-")
+        return custom or suggestions[0].topic
 
 
 def _print_paper_card(paper, root: Path) -> None:

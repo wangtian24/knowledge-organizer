@@ -49,6 +49,22 @@ def guess_title(text: str) -> str:
     return "Untitled"
 
 
+ARXIV_SPINE_RE = re.compile(
+    r"arXiv:\s*\d{4}\.\d{4,5}(?:v\d+)?\s*\[[^\]]+\]\s*(\d{1,2}\s+[A-Za-z]+\s+\d{4})"
+)
+
+
+def guess_published_date(text: str) -> str:
+    """Sniff the arxiv submission date from the rotated left-margin spine.
+
+    Returns a "DD MMM YYYY" string (e.g. '16 Apr 2026') or ''.
+    pymupdf's text extraction linearises rotated text, so the spine shows up in
+    the first-page text as a normal line.
+    """
+    m = ARXIV_SPINE_RE.search(text[:8000])
+    return m.group(1) if m else ""
+
+
 def guess_abstract(text: str) -> str:
     """Grab the paragraph following the word 'Abstract', up to ~1500 chars."""
     m = re.search(r"(?i)\babstract\b[:\s]*", text)
